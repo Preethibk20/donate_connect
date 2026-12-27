@@ -3,6 +3,7 @@ import { X, Download, Award, Loader2, CheckCircle2 } from 'lucide-react';
 import { Donation, DeliveryDto } from '../types';
 import { apiClient } from '../api/client';
 import { formatDate } from '../utils/formatters';
+import { getPhotoUrl } from '../utils/photoHelper';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 
@@ -154,10 +155,13 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({ donation, on
                     <div className="text-center">
                       <p className="text-xs font-bold text-slate-400 mb-2 uppercase tracking-wider">Proof of Delivery</p>
                       <img 
-                        src={delivery.proofImageUrl} 
+                        src={getPhotoUrl(delivery.proofImageUrl)} 
                         alt="Delivery Proof" 
                         className="w-24 h-24 object-cover rounded-lg border-2 border-slate-200" 
                         crossOrigin="anonymous"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        }}
                       />
                     </div>
                   ) : (

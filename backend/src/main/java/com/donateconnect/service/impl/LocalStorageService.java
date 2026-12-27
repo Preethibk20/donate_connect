@@ -4,7 +4,6 @@ import com.donateconnect.service.StorageService;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -14,7 +13,6 @@ import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
-@Service
 public class LocalStorageService implements StorageService {
 
     private static final Map<String, String> CONTENT_TYPE_MAP = Map.of(

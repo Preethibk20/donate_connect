@@ -259,6 +259,9 @@ export const NgoDashboardPage: React.FC = () => {
                         src={getPhotoUrl(url)}
                         alt="Donation attachment"
                         className="w-14 h-14 object-cover rounded-lg border border-slate-800"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        }}
                       />
                     ))}
                   </div>

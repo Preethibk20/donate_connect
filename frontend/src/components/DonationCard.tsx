@@ -58,6 +58,9 @@ export const DonationCard: React.FC<DonationCardProps> = ({ donation, onStatusCh
                 src={getPhotoUrl(url)}
                 alt="Donation attachment"
                 className="w-14 h-14 object-cover rounded-lg border border-[#E5E7EB]"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                }}
               />
             ))}
           </div>
