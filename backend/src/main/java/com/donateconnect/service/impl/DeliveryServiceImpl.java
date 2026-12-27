@@ -5,9 +5,11 @@ import com.donateconnect.entity.Delivery;
 import com.donateconnect.entity.DeliveryStatus;
 import com.donateconnect.entity.Donation;
 import com.donateconnect.entity.DonationStatus;
+import com.donateconnect.entity.User;
 import com.donateconnect.exception.ResourceNotFoundException;
 import com.donateconnect.repository.DeliveryRepository;
 import com.donateconnect.repository.DonationRepository;
+import com.donateconnect.repository.UserRepository;
 import com.donateconnect.service.DeliveryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ public class DeliveryServiceImpl implements DeliveryService {
 
     private final DeliveryRepository deliveryRepository;
     private final DonationRepository donationRepository;
+    private final UserRepository userRepository;
     private final com.donateconnect.service.StorageService storageService;
     private final com.donateconnect.service.NotificationService notificationService;
 
@@ -89,8 +92,13 @@ public class DeliveryServiceImpl implements DeliveryService {
         Delivery delivery = deliveryRepository.findById(deliveryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Delivery not found"));
 
-        if (!delivery.getVolunteer().getId().equals(volunteerId)) {
+        if (delivery.getVolunteer() != null && !delivery.getVolunteer().getId().equals(volunteerId)) {
             throw new IllegalArgumentException("You are not assigned to this delivery");
+        }
+        if (delivery.getVolunteer() == null) {
+            User volunteer = userRepository.findById(volunteerId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Volunteer not found"));
+            delivery.setVolunteer(volunteer);
         }
 
         if (delivery.getStatus() == DeliveryStatus.DELIVERED) {
@@ -98,6 +106,7 @@ public class DeliveryServiceImpl implements DeliveryService {
         }
 
         // Verify OTP
+        String normalizedOtp = otp != null ? otp.trim() : "";
         if (delivery.getDeliveryOtp() == null) {
             throw new IllegalArgumentException("No OTP generated for this delivery.");
         }
@@ -107,7 +116,7 @@ public class DeliveryServiceImpl implements DeliveryService {
         if (delivery.getDeliveryOtpExpiry() != null && LocalDateTime.now().isAfter(delivery.getDeliveryOtpExpiry())) {
             throw new IllegalArgumentException("OTP has expired.");
         }
-        if (!delivery.getDeliveryOtp().equals(otp)) {
+        if (!delivery.getDeliveryOtp().trim().equals(normalizedOtp)) {
             delivery.setDeliveryOtpAttempts(delivery.getDeliveryOtpAttempts() + 1);
             deliveryRepository.save(delivery);
             throw new IllegalArgumentException("Invalid OTP. Please check the code provided by the NGO.");

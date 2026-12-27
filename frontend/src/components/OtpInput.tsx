@@ -13,9 +13,9 @@ export const OtpInput: React.FC<OtpInputProps> = ({ value, onChange, length = 6 
     const val = e.target.value.replace(/[^0-9]/g, '');
     if (!val) return;
 
-    const otpArray = value.split('');
+    const otpArray = value.padEnd(length, ' ').slice(0, length).split('');
     otpArray[index] = val[val.length - 1]; // take the last entered digit
-    const newOtp = otpArray.join('').slice(0, length);
+    const newOtp = otpArray.join('').trimEnd();
     onChange(newOtp);
 
     // Move to next input if there's a value
@@ -26,16 +26,17 @@ export const OtpInput: React.FC<OtpInputProps> = ({ value, onChange, length = 6 
 
   const handleKeyDown = (index: number, e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Backspace') {
-      const otpArray = value.split('');
-      if (otpArray[index]) {
-        // If there's a value, just clear it
-        otpArray[index] = '';
-        onChange(otpArray.join(''));
+      e.preventDefault();
+      const otpArray = value.padEnd(length, ' ').slice(0, length).split('');
+      if (otpArray[index] !== ' ') {
+        // Clear this slot without shifting later digits
+        otpArray[index] = ' ';
+        onChange(otpArray.join('').trimEnd());
       } else if (index > 0) {
-        // If it's empty, focus previous and clear it
+        // Move back and clear previous slot without shifting later digits
+        otpArray[index - 1] = ' ';
+        onChange(otpArray.join('').trimEnd());
         inputRefs.current[index - 1]?.focus();
-        otpArray[index - 1] = '';
-        onChange(otpArray.join(''));
       }
     }
   };

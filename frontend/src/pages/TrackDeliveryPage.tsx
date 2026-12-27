@@ -503,7 +503,7 @@ export const TrackDeliveryPage: React.FC = () => {
       setProofError('OTP and Proof Image are required');
       return;
     }
-    if (otp.length !== 6) {
+    if (!/^\d{6}$/.test(otp)) {
       setProofError('OTP must be 6 digits');
       return;
     }
@@ -743,7 +743,7 @@ export const TrackDeliveryPage: React.FC = () => {
                 </div>
                 <button
                   onClick={handleCompleteDelivery}
-                  disabled={submittingProof || !otp || !proofImage || otp.length !== 6}
+                  disabled={submittingProof || !proofImage || !/^\d{6}$/.test(otp)}
                   className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white rounded-xl font-bold shadow-md transition-all flex items-center justify-center gap-2"
                 >
                   {submittingProof ? <RefreshCw className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
