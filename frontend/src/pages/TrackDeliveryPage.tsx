@@ -1,8 +1,8 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getDonationById, getLiveLocation, getDeliveryByDonationId, completeDelivery } from '../api/donationApi';
 import { Donation, DeliveryDto } from '../types';
-import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../context/AuthContext';
@@ -24,7 +24,8 @@ import {
   Truck,
   StopCircle,
   Home,
-  Building2
+  Building2,
+  LocateFixed
 } from 'lucide-react';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
@@ -105,6 +106,20 @@ const ngoMarkerIcon = L.divIcon({
   popupAnchor: [0, -18],
 });
 
+// Automatically fit the map viewport to show all 3 stops (Driver -> Donor -> NGO)
+const FitRouteBounds: React.FC<{ points: [number, number][] }> = ({ points }) => {
+  const map = useMap();
+  const key = points.map(([lat, lng]) => `${lat.toFixed(4)},${lng.toFixed(4)}`).join('|');
+  useEffect(() => {
+    if (points.length >= 2) {
+      const bounds = L.latLngBounds(points);
+      map.fitBounds(bounds, { padding: [55, 55], maxZoom: 15 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, map]);
+  return null;
+};
+
 export const TrackDeliveryPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -113,6 +128,10 @@ export const TrackDeliveryPage: React.FC = () => {
   const [donation, setDonation] = useState<Donation | null>(null);
   const [delivery, setDelivery] = useState<DeliveryDto | null>(null);
   const [currentLoc, setCurrentLoc] = useState<{ lat: number; lng: number } | null>(null);
+  const [driverOrigin, setDriverOrigin] = useState<{ lat: number; lng: number } | null>(null);
+  const [originSource, setOriginSource] = useState<'LIVE_GPS' | 'LAST_SAVED' | 'DEMO'>('DEMO');
+  const [locatingUser, setLocatingUser] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
   const [path, setPath] = useState<[number, number][]>([]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isOffline, setIsOffline] = useState(false);
@@ -121,10 +140,10 @@ export const TrackDeliveryPage: React.FC = () => {
   // 2-Leg Multi-Waypoint Routing States
   const [leg1Path, setLeg1Path] = useState<[number, number][]>([]);
   const [leg2Path, setLeg2Path] = useState<[number, number][]>([]);
-  const [leg1DistKm, setLeg1DistKm] = useState<string>('2.5');
-  const [leg1EtaMins, setLeg1EtaMins] = useState<number>(8);
-  const [leg2DistKm, setLeg2DistKm] = useState<string>('12.9');
-  const [leg2EtaMins, setLeg2EtaMins] = useState<number>(37);
+  const [leg1DistKm, setLeg1DistKm] = useState<string | null>(null);
+  const [leg1EtaMins, setLeg1EtaMins] = useState<number | null>(null);
+  const [leg2DistKm, setLeg2DistKm] = useState<string | null>(null);
+  const [leg2EtaMins, setLeg2EtaMins] = useState<number | null>(null);
   const [routeSteps, setRouteSteps] = useState<RouteStep[]>([]);
   const [showSteps, setShowSteps] = useState(false);
 
@@ -142,18 +161,72 @@ export const TrackDeliveryPage: React.FC = () => {
   // Poll fallback interval
   const pollInterval = useRef<NodeJS.Timeout | null>(null);
 
+  // Ref so initial fallback doesn't overwrite live browser GPS
+  const hasLiveGpsRef = useRef(false);
+  const deliveryIdRef = useRef<string | undefined>(undefined);
+  deliveryIdRef.current = delivery?.id;
+
+  const useMyLiveLocation = useCallback((silent = false) => {
+    if (!navigator.geolocation) {
+      if (!silent) setGpsError('Geolocation is not supported by your browser.');
+      return;
+    }
+    setLocatingUser(true);
+    setGpsError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude, speed, heading } = pos.coords;
+        hasLiveGpsRef.current = true;
+        setDriverOrigin({ lat: latitude, lng: longitude });
+        setCurrentLoc({ lat: latitude, lng: longitude });
+        setPath([[latitude, longitude]]);
+        setOriginSource('LIVE_GPS');
+        setLastUpdated(new Date());
+        setLocatingUser(false);
+
+        if (deliveryIdRef.current) {
+          import('../api/volunteerApi').then(({ sendLocationUpdate }) => {
+            sendLocationUpdate(deliveryIdRef.current!, {
+              deliveryId: deliveryIdRef.current!,
+              lat: latitude,
+              lng: longitude,
+              speed: speed || 0,
+              heading: heading || 0,
+              timestamp: new Date().toISOString(),
+            }).catch(() => {});
+          });
+        }
+      },
+      (err) => {
+        setLocatingUser(false);
+        if (!silent) {
+          setGpsError(
+            err.code === err.PERMISSION_DENIED
+              ? 'Location permission denied. Enable browser location to route from your real position.'
+              : `Could not detect location: ${err.message}`
+          );
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+    );
+  }, []);
+
   useEffect(() => {
     if (!id) return;
-    
+    hasLiveGpsRef.current = false;
+
     getDonationById(id).then((d) => {
       setDonation(d);
       const defaultDonorLat = d.pickupLat || 12.9716;
       const defaultDonorLng = d.pickupLng || 77.5946;
       const initialDriverLat = defaultDonorLat - 0.02;
       const initialDriverLng = defaultDonorLng - 0.02;
-      
-      setCurrentLoc((prev) => prev || { lat: initialDriverLat, lng: initialDriverLng });
-      setPath((prev) => prev.length > 0 ? prev : [[initialDriverLat, initialDriverLng]]);
+
+      if (!hasLiveGpsRef.current) {
+        setDriverOrigin((prev) => prev || { lat: initialDriverLat, lng: initialDriverLng });
+        setCurrentLoc((prev) => prev || { lat: initialDriverLat, lng: initialDriverLng });
+        setPath((prev) => prev.length > 0 ? prev : [[initialDriverLat, initialDriverLng]]);
+      }
     }).catch(console.error);
 
     getDeliveryByDonationId(id).then((d) => setDelivery(d)).catch(console.error);
@@ -161,9 +234,11 @@ export const TrackDeliveryPage: React.FC = () => {
     const fetchLoc = async () => {
       try {
         const loc = await getLiveLocation(id);
-        if (loc && loc.lat && loc.lng) {
+        if (loc && loc.lat && loc.lng && !hasLiveGpsRef.current) {
+          setDriverOrigin({ lat: loc.lat, lng: loc.lng });
           setCurrentLoc({ lat: loc.lat, lng: loc.lng });
-          setPath((prev) => [...prev, [loc.lat, loc.lng]]);
+          setPath([[loc.lat, loc.lng]]);
+          setOriginSource('LAST_SAVED');
           setLastUpdated(new Date());
         }
       } catch (err) {
@@ -174,6 +249,13 @@ export const TrackDeliveryPage: React.FC = () => {
     };
     fetchLoc();
   }, [id]);
+
+  // Automatically snap Leg 1 start to the volunteer's real GPS location when opening the tracker
+  useEffect(() => {
+    if (user?.role === 'VOLUNTEER') {
+      useMyLiveLocation(true);
+    }
+  }, [user?.role, useMyLiveLocation]);
 
   // STOMP WebSocket for Live Driver Position Updates
   useEffect(() => {
@@ -251,16 +333,16 @@ export const TrackDeliveryPage: React.FC = () => {
     return () => clearInterval(checkOffline);
   }, []);
 
-  // Compute 2-Leg Routes (Leg 1: Driver -> Donor, Leg 2: Donor -> NGO)
+  // Compute 2-Leg Routes (Leg 1: My/Driver Location -> Donor, Leg 2: Donor -> NGO)
   useEffect(() => {
-    if (!currentLoc) return;
+    if (!driverOrigin || !donation) return;
 
-    const donorLat = donation?.pickupLat || 12.9716;
-    const donorLng = donation?.pickupLng || 77.5946;
-    const ngoLat = donation?.ngo?.latitude || 12.9899;
-    const ngoLng = donation?.ngo?.longitude || 77.5534;
-    const driverLat = currentLoc.lat;
-    const driverLng = currentLoc.lng;
+    const donorLat = donation.pickupLat || 12.9716;
+    const donorLng = donation.pickupLng || 77.5946;
+    const ngoLat = donation.ngo?.latitude || 12.9899;
+    const ngoLng = donation.ngo?.longitude || 77.5534;
+    const driverLat = driverOrigin.lat;
+    const driverLng = driverOrigin.lng;
 
     const generateFallback = (sLat: number, sLng: number, eLat: number, eLng: number, steps = 30): [number, number][] => {
       const pts: [number, number][] = [];
@@ -328,7 +410,7 @@ export const TrackDeliveryPage: React.FC = () => {
     };
 
     fetchBothLegs();
-  }, [donation?.pickupLat, donation?.pickupLng, donation?.ngo?.latitude, donation?.ngo?.longitude]);
+  }, [driverOrigin?.lat, driverOrigin?.lng, donation?.pickupLat, donation?.pickupLng, donation?.ngo?.latitude, donation?.ngo?.longitude]);
 
   // Live 2-Leg Driving Simulation
   const start2LegSimulation = () => {
@@ -434,8 +516,12 @@ export const TrackDeliveryPage: React.FC = () => {
   const isVolunteer = user?.role === 'VOLUNTEER';
   const showProofForm = isVolunteer && donation?.status === 'PICKED_UP';
 
-  const totalDistKm = (parseFloat(leg1DistKm || '0') + parseFloat(leg2DistKm || '0')).toFixed(1);
-  const totalEtaMins = (leg1EtaMins || 0) + (leg2EtaMins || 0);
+  const totalDistKm = leg1DistKm && leg2DistKm
+    ? (parseFloat(leg1DistKm) + parseFloat(leg2DistKm)).toFixed(1)
+    : null;
+  const totalEtaMins = leg1EtaMins !== null && leg2EtaMins !== null
+    ? leg1EtaMins + leg2EtaMins
+    : null;
 
   if (loading) {
     return (
@@ -471,6 +557,16 @@ export const TrackDeliveryPage: React.FC = () => {
         {/* Action Controls */}
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
+            onClick={() => useMyLiveLocation(false)}
+            disabled={locatingUser}
+            className="flex items-center gap-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95 disabled:opacity-60"
+            title="Start Leg 1 from your real current GPS location"
+          >
+            <LocateFixed className={`w-4 h-4 ${locatingUser ? 'animate-spin' : ''}`} />
+            {locatingUser ? 'Locating...' : originSource === 'LIVE_GPS' ? 'Refresh My GPS' : 'Use My Location'}
+          </button>
+
+          <button
             onClick={start2LegSimulation}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md active:scale-95 ${
               isSimulatingLocally
@@ -501,67 +597,93 @@ export const TrackDeliveryPage: React.FC = () => {
         </div>
       </div>
 
+      {gpsError && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+          <span>{gpsError}</span>
+        </div>
+      )}
+
       {/* 2-Leg Journey Status Visualizer Bar */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {/* Leg 1 Box */}
-        <div className={`p-4 rounded-2xl border transition-all ${
+        <div className={`p-4 rounded-2xl border bg-white shadow-sm transition-all ${
           simulationStage === 'TO_DONOR'
-            ? 'bg-indigo-950/80 border-indigo-500 shadow-md shadow-indigo-500/20 ring-2 ring-indigo-500/30'
-            : 'bg-slate-900 border-slate-800'
+            ? 'border-indigo-500 ring-2 ring-indigo-500/20'
+            : 'border-slate-200'
         }`}>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
               <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px]">1</span>
               Leg 1: To Donor Pickup
             </span>
-            <span className="text-xs font-mono font-bold text-indigo-300 bg-indigo-500/20 px-2 py-0.5 rounded border border-indigo-500/30">
-              {leg1DistKm} km &bull; ~{leg1EtaMins} min
+            <span className="text-xs font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200 whitespace-nowrap">
+              {leg1DistKm !== null ? `${leg1DistKm} km • ~${leg1EtaMins} min` : 'Calculating...'}
             </span>
           </div>
-          <p className="text-xs font-bold text-white truncate">{donation?.pickupAddress || 'Indiranagar 100ft Road, Bengaluru'}</p>
-          <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
-            <Home className="w-3.5 h-3.5 text-amber-400" />
-            {simulationStage === 'TO_DONOR' ? '🚚 Volunteer is currently driving to pickup' : simulationStage === 'AT_DONOR' ? '✅ Arrived at Donor Pickup' : 'Assigned Pickup Point'}
+          <p className="text-xs font-bold text-slate-900 truncate">{donation?.pickupAddress || 'Assigned Donor Address'}</p>
+          <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
+            <Home className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span>
+              {simulationStage === 'TO_DONOR'
+                ? 'Volunteer driving to pickup'
+                : simulationStage === 'AT_DONOR'
+                ? 'Arrived at Donor Pickup'
+                : originSource === 'LIVE_GPS'
+                ? 'From your Live GPS → Donor'
+                : originSource === 'LAST_SAVED'
+                ? 'From last saved driver GPS'
+                : 'Using demo start (~2 km away)'}
+            </span>
+            {originSource === 'LIVE_GPS' && (
+              <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded">
+                Live GPS
+              </span>
+            )}
           </p>
         </div>
 
         {/* Leg 2 Box */}
-        <div className={`p-4 rounded-2xl border transition-all ${
+        <div className={`p-4 rounded-2xl border bg-white shadow-sm transition-all ${
           simulationStage === 'TO_NGO' || simulationStage === 'AT_DONOR'
-            ? 'bg-emerald-950/80 border-emerald-500 shadow-md shadow-emerald-500/20 ring-2 ring-emerald-500/30'
-            : 'bg-slate-900 border-slate-800'
+            ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+            : 'border-slate-200'
         }`}>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 flex items-center gap-1.5">
               <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px]">2</span>
               Leg 2: To Verified NGO
             </span>
-            <span className="text-xs font-mono font-bold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/30">
-              {leg2DistKm} km &bull; ~{leg2EtaMins} min
+            <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 whitespace-nowrap">
+              {leg2DistKm !== null ? `${leg2DistKm} km • ~${leg2EtaMins} min` : 'Calculating...'}
             </span>
           </div>
-          <p className="text-xs font-bold text-white truncate">{donation?.ngo?.name || 'Akshaya Patra Foundation'}</p>
-          <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
-            <Building2 className="w-3.5 h-3.5 text-emerald-400" />
-            {simulationStage === 'TO_NGO' ? '🚚 Volunteer carrying supplies to NGO' : simulationStage === 'AT_NGO' ? '🎉 Arrived at NGO! Ready for OTP' : donation?.ngo?.address || 'Chord Road, Rajajinagar, Bengaluru'}
+          <p className="text-xs font-bold text-slate-900 truncate">{donation?.ngo?.name || 'Verified NGO Hub'}</p>
+          <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1 truncate">
+            <Building2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            {simulationStage === 'TO_NGO' ? 'Volunteer carrying supplies to NGO' : simulationStage === 'AT_NGO' ? 'Arrived at NGO! Ready for OTP' : donation?.ngo?.address || 'Chord Road, Rajajinagar, Bengaluru'}
           </p>
         </div>
 
         {/* Total Summary Box */}
-        <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-950 border border-slate-800 flex flex-col justify-between">
+        <div className="p-4 rounded-2xl bg-white border border-indigo-200 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Route Overview</span>
-            <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded font-bold border border-emerald-500/30">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Route Overview</span>
+            <span className="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-bold border border-emerald-200">
               Live Optimized
             </span>
           </div>
           <div className="my-2">
-            <span className="text-2xl font-black text-white font-mono">{totalDistKm} km</span>
-            <span className="text-xs text-indigo-300 font-semibold ml-2">(Est. {totalEtaMins} mins total)</span>
+            <span className="text-2xl font-black text-slate-900 font-mono">
+              {totalDistKm !== null ? `${totalDistKm} km` : 'Calculating...'}
+            </span>
+            {totalEtaMins !== null && (
+              <span className="text-xs text-indigo-600 font-semibold ml-2">(Est. {totalEtaMins} mins total)</span>
+            )}
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-400">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-indigo-500" /> Leg 1: Driver ➔ Donor
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 ml-2" /> Leg 2: Donor ➔ NGO
+          <div className="flex items-center gap-2 text-[11px] text-slate-500 flex-wrap">
+            <span className="inline-block w-2.5 h-2.5 rounded-full bg-indigo-500" /> Leg 1: {originSource === 'LIVE_GPS' ? 'You' : 'Driver'} ➔ Donor
+            <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 ml-1" /> Leg 2: Donor ➔ NGO
           </div>
         </div>
       </div>
@@ -679,6 +801,9 @@ export const TrackDeliveryPage: React.FC = () => {
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               />
+              {driverOrigin && (
+                <FitRouteBounds points={[[driverOrigin.lat, driverOrigin.lng], donorPoint, ngoPoint]} />
+              )}
               
               {/* Leg 1 Polyline (Driver to Donor) */}
               {leg1Path.length > 0 && (
