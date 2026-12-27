@@ -25,6 +25,8 @@ public class DeliveryController {
     private final DeliveryService deliveryService;
     private final UserRepository userRepository;
     private final com.donateconnect.repository.DeliveryRepository deliveryRepository;
+    private final com.donateconnect.repository.DonationRepository donationRepository;
+    private final com.donateconnect.repository.VolunteerTaskRepository volunteerTaskRepository;
     private final AuditLogService auditLogService;
 
     @GetMapping("/deliveries/donation/{donationId}")
@@ -82,14 +84,52 @@ public class DeliveryController {
             @PathVariable UUID donationId
     ) {
         UUID ngoUserId = getUserIdFromAuth(authentication);
-        com.donateconnect.entity.Delivery delivery = deliveryRepository.findByDonationId(donationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Delivery not found"));
+        com.donateconnect.entity.Delivery delivery = deliveryRepository.findByDonationId(donationId).orElse(null);
+
+        if (delivery == null) {
+            com.donateconnect.entity.Donation donation = donationRepository.findById(donationId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Donation not found"));
+
+            if (donation.getNgo() == null || !donation.getNgo().getUser().getId().equals(ngoUserId)) {
+                throw new org.springframework.security.access.AccessDeniedException("You can only view OTP for your own deliveries");
+            }
+
+            if (donation.getStatus() != com.donateconnect.entity.DonationStatus.PICKED_UP) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("OTP not generated yet. Delivery must be picked up first."));
+            }
+
+            com.donateconnect.entity.User assignedVolunteer = volunteerTaskRepository
+                    .findByDonationIdAndStatusNot(donationId, com.donateconnect.entity.VolunteerTask.TaskStatus.CANCELLED)
+                    .map(com.donateconnect.entity.VolunteerTask::getVolunteer)
+                    .orElse(null);
+
+            delivery = new com.donateconnect.entity.Delivery();
+            delivery.setDonation(donation);
+            delivery.setVolunteer(assignedVolunteer);
+            delivery.setStatus(com.donateconnect.entity.DeliveryStatus.PICKED_UP);
+            delivery.setAssignedAt(java.time.LocalDateTime.now());
+            delivery.setPickedUpAt(java.time.LocalDateTime.now());
+            delivery.setDeliveryOtp(String.format("%06d", new java.security.SecureRandom().nextInt(1000000)));
+            delivery.setDeliveryOtpExpiry(java.time.LocalDateTime.now().plusHours(24));
+            delivery.setDeliveryOtpAttempts(0);
+            delivery = deliveryRepository.save(delivery);
+            auditLogService.logAction("AUTO_CREATE_DELIVERY_OTP", "DELIVERY", delivery.getId().toString(),
+                    "Auto-created missing delivery record and OTP for PICKED_UP donation " + donationId);
+            return ResponseEntity.ok(ApiResponse.success("OTP generated successfully", delivery.getDeliveryOtp()));
+        }
 
         if (!delivery.getDonation().getNgo().getUser().getId().equals(ngoUserId)) {
             throw new org.springframework.security.access.AccessDeniedException("You can only view OTP for your own deliveries");
         }
 
         if (delivery.getDeliveryOtp() == null) {
+            if (delivery.getDonation().getStatus() == com.donateconnect.entity.DonationStatus.PICKED_UP) {
+                delivery.setDeliveryOtp(String.format("%06d", new java.security.SecureRandom().nextInt(1000000)));
+                delivery.setDeliveryOtpExpiry(java.time.LocalDateTime.now().plusHours(24));
+                delivery.setDeliveryOtpAttempts(0);
+                delivery = deliveryRepository.save(delivery);
+                return ResponseEntity.ok(ApiResponse.success("OTP generated successfully", delivery.getDeliveryOtp()));
+            }
             return ResponseEntity.badRequest().body(ApiResponse.error("OTP not generated yet. Delivery must be picked up first."));
         }
 

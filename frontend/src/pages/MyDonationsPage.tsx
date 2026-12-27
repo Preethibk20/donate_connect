@@ -471,7 +471,7 @@ export const MyDonationsPage: React.FC = () => {
           donationId={detailDonationId}
           onClose={() => setDetailDonationId(null)}
           onOpenChat={(donation) => setActiveChatDonation(donation)}
-          onOpenTracker={(donation) => setActiveTrackerDonation(donation)}
+          onOpenTracker={(donation) => navigate(`/donations/${donation.id}/track`)}
         />
       )}
 

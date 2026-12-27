@@ -277,6 +277,13 @@ export const TrackDeliveryPage: React.FC = () => {
           const loc = JSON.parse(message.body);
           if (loc.lat && loc.lng) {
             setCurrentLoc({ lat: loc.lat, lng: loc.lng });
+            setOriginSource((prev) => {
+              if (prev === 'DEMO') {
+                setDriverOrigin({ lat: loc.lat, lng: loc.lng });
+                return 'LAST_SAVED';
+              }
+              return prev;
+            });
             setPath((prev) => {
               const last = prev[prev.length - 1];
               if (last && last[0] === loc.lat && last[1] === loc.lng) return prev;
@@ -556,15 +563,17 @@ export const TrackDeliveryPage: React.FC = () => {
 
         {/* Action Controls */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            onClick={() => useMyLiveLocation(false)}
-            disabled={locatingUser}
-            className="flex items-center gap-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95 disabled:opacity-60"
-            title="Start Leg 1 from your real current GPS location"
-          >
-            <LocateFixed className={`w-4 h-4 ${locatingUser ? 'animate-spin' : ''}`} />
-            {locatingUser ? 'Locating...' : originSource === 'LIVE_GPS' ? 'Refresh My GPS' : 'Use My Location'}
-          </button>
+          {isVolunteer && (
+            <button
+              onClick={() => useMyLiveLocation(false)}
+              disabled={locatingUser}
+              className="flex items-center gap-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95 disabled:opacity-60"
+              title="Start Leg 1 from your real current GPS location"
+            >
+              <LocateFixed className={`w-4 h-4 ${locatingUser ? 'animate-spin' : ''}`} />
+              {locatingUser ? 'Locating...' : originSource === 'LIVE_GPS' ? 'Refresh My GPS' : 'Use My Location'}
+            </button>
+          )}
 
           <button
             onClick={start2LegSimulation}

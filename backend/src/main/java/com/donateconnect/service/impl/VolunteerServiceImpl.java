@@ -117,12 +117,24 @@ public class VolunteerServiceImpl implements VolunteerService {
         task = volunteerTaskRepository.save(task);
 
         if (newStatus == VolunteerTask.TaskStatus.IN_TRANSIT) {
-            Delivery delivery = deliveryRepository.findByDonationId(task.getDonation().getId()).orElse(null);
-            if (delivery != null) {
-                delivery.setStatus(DeliveryStatus.PICKED_UP);
-                deliveryRepository.save(delivery);
-            }
             Donation donation = task.getDonation();
+            Delivery delivery = deliveryRepository.findByDonationId(donation.getId()).orElse(null);
+            if (delivery == null) {
+                delivery = new Delivery();
+                delivery.setDonation(donation);
+                delivery.setVolunteer(task.getVolunteer());
+                delivery.setAssignedAt(java.time.LocalDateTime.now());
+            }
+            delivery.setStatus(DeliveryStatus.PICKED_UP);
+            if (delivery.getPickedUpAt() == null) {
+                delivery.setPickedUpAt(java.time.LocalDateTime.now());
+            }
+            if (delivery.getDeliveryOtp() == null) {
+                delivery.setDeliveryOtp(String.format("%06d", new java.security.SecureRandom().nextInt(1000000)));
+                delivery.setDeliveryOtpExpiry(java.time.LocalDateTime.now().plusHours(24));
+                delivery.setDeliveryOtpAttempts(0);
+            }
+            deliveryRepository.save(delivery);
             donation.setStatus(DonationStatus.PICKED_UP);
             donationRepository.save(donation);
         } else if (newStatus == VolunteerTask.TaskStatus.CANCELLED) {

@@ -265,13 +265,13 @@ export const NgoDashboardPage: React.FC = () => {
                   )}
                 </div>
 
-                {/* Uber-Style Live GPS Driver Tracking Button */}
+                {/* Live GPS Driver Tracking Button */}
                 {donation.status === 'PICKED_UP' && (
                   <button
                     onClick={() => navigate(`/donations/${donation.id}/track`)}
-                    className="w-full py-2 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-bold border border-indigo-500/30 transition-all flex items-center justify-center gap-1.5"
+                    className="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm shadow-indigo-600/20 transition-all flex items-center justify-center gap-1.5"
                   >
-                    <Navigation className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
+                    <Navigation className="w-3.5 h-3.5 text-white animate-pulse" />
                     Track Driver Live GPS Location &rarr;
                   </button>
                 )}
@@ -279,8 +279,8 @@ export const NgoDashboardPage: React.FC = () => {
                 {/* OTP Viewer */}
                 {donation.status === 'PICKED_UP' && (
                   <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-slate-300 text-xs">
-                      <KeyRound className="w-4 h-4 text-amber-400" />
+                    <div className="flex items-center gap-2 text-slate-700 font-semibold text-xs">
+                      <KeyRound className="w-4 h-4 text-amber-500" />
                       Verification OTP for Volunteer:
                     </div>
                     {otpLoadingId === donation.id ? (
