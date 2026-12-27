@@ -7,6 +7,7 @@ import com.donateconnect.dto.VolunteerTaskDto;
 import com.donateconnect.entity.*;
 import com.donateconnect.exception.ResourceNotFoundException;
 import com.donateconnect.repository.*;
+import com.donateconnect.service.BlockchainService;
 import com.donateconnect.service.VolunteerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -27,6 +28,7 @@ public class VolunteerServiceImpl implements VolunteerService {
     private final DonationRepository donationRepository;
     private final UserRepository userRepository;
     private final DeliveryRepository deliveryRepository;
+    private final BlockchainService blockchainService;
 
     @Override
     @Transactional(readOnly = true)
@@ -137,6 +139,7 @@ public class VolunteerServiceImpl implements VolunteerService {
             deliveryRepository.save(delivery);
             donation.setStatus(DonationStatus.PICKED_UP);
             donationRepository.save(donation);
+            blockchainService.recordBlock(donation.getId(), "PICKED_UP");
         } else if (newStatus == VolunteerTask.TaskStatus.CANCELLED) {
             Delivery delivery = deliveryRepository.findByDonationId(task.getDonation().getId()).orElse(null);
             if (delivery != null) {

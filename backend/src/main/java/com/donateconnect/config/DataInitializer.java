@@ -245,23 +245,30 @@ public class DataInitializer implements CommandLineRunner {
                 .pinCode("400014")
                 .build());
 
-        // 11. Seed Blockchain Audit Blocks
+        // 11. Seed Blockchain Audit Blocks with real SHA-256 hash chaining
+        String genesisPrev = com.donateconnect.service.impl.BlockchainServiceImpl.GENESIS_PREVIOUS_HASH;
+        LocalDateTime genesisTs = LocalDateTime.now().minusDays(2).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        String genesisHash = com.donateconnect.service.impl.BlockchainServiceImpl.computeHash(
+                0L, genesisPrev, genesisTs, d1.getId(), "CREATED");
         blockchainBlockRepository.save(BlockchainBlock.builder()
                 .blockIndex(0)
-                .previousHash("0000000000000000000000000000000000000000000000000000000000000000")
-                .hash("a8f3b21c4e9d6f0b8a7c5e3d2f1a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a")
+                .previousHash(genesisPrev)
+                .hash(genesisHash)
                 .donationId(d1.getId())
-                .action("GENESIS_BLOCK_DONATION_SUBMITTED")
-                .timestamp(LocalDateTime.now().minusDays(2))
+                .action("CREATED")
+                .timestamp(genesisTs)
                 .build());
 
+        LocalDateTime b1Ts = LocalDateTime.now().minusDays(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        String b1Hash = com.donateconnect.service.impl.BlockchainServiceImpl.computeHash(
+                1L, genesisHash, b1Ts, d3.getId(), "DELIVERED");
         blockchainBlockRepository.save(BlockchainBlock.builder()
                 .blockIndex(1)
-                .previousHash("a8f3b21c4e9d6f0b8a7c5e3d2f1a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a")
-                .hash("7c9b2d4e6f8a0b2c4d6e8f0a2b4c6d8e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c")
+                .previousHash(genesisHash)
+                .hash(b1Hash)
                 .donationId(d3.getId())
-                .action("AKSHAYA_PATRA_RECEIPT_CONFIRMED_DELIVERED")
-                .timestamp(LocalDateTime.now().minusDays(1))
+                .action("DELIVERED")
+                .timestamp(b1Ts)
                 .build());
 
         // 12. Seed Inter-NGO Surplus Trade

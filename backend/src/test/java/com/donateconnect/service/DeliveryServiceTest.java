@@ -7,6 +7,7 @@ import com.donateconnect.entity.Donation;
 import com.donateconnect.entity.User;
 import com.donateconnect.repository.DeliveryRepository;
 import com.donateconnect.repository.DonationRepository;
+import com.donateconnect.repository.VolunteerTaskRepository;
 import com.donateconnect.service.impl.DeliveryServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,12 @@ public class DeliveryServiceTest {
 
     @Mock
     private StorageService storageService;
+
+    @Mock
+    private VolunteerTaskRepository volunteerTaskRepository;
+
+    @Mock
+    private BlockchainService blockchainService;
 
     @Mock
     private SimpMessagingTemplate messagingTemplate;

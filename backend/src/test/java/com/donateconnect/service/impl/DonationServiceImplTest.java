@@ -39,6 +39,9 @@ class DonationServiceImplTest {
     @Mock
     private GeocodingService geocodingService;
 
+    @Mock
+    private com.donateconnect.service.BlockchainService blockchainService;
+
     @InjectMocks
     private DonationServiceImpl donationService;
 

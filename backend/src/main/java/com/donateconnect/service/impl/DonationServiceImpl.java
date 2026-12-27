@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.donateconnect.service.BlockchainService;
 import com.donateconnect.service.GeocodingService;
 
 @Service
@@ -38,6 +39,7 @@ public class DonationServiceImpl implements DonationService {
     private final NotificationService notificationService;
     private final GeocodingService geocodingService;
     private final DeliveryRepository deliveryRepository;
+    private final BlockchainService blockchainService;
 
     @Override
     @Transactional
@@ -79,6 +81,9 @@ public class DonationServiceImpl implements DonationService {
                 .status(DonationStatus.REQUESTED)
                 .build();
         statusHistoryRepository.save(history);
+
+        // Append tamper-evident SHA-256 blockchain audit block
+        blockchainService.recordBlock(saved.getId(), "CREATED");
 
         // Send Notification to NGO User
         notificationService.createNotification(
@@ -174,6 +179,9 @@ public class DonationServiceImpl implements DonationService {
                 .status(newStatus)
                 .build();
         statusHistoryRepository.save(history);
+
+        // Append tamper-evident SHA-256 blockchain audit block
+        blockchainService.recordBlock(updated.getId(), newStatus.name());
 
         // Send Notification to Donor User
         boolean isKeyUpdate = newStatus == DonationStatus.ACCEPTED || newStatus == DonationStatus.REJECTED;

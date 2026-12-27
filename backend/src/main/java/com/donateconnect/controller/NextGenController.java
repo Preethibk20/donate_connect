@@ -7,6 +7,7 @@ import com.donateconnect.entity.SmartLocker;
 import com.donateconnect.repository.BlockchainBlockRepository;
 import com.donateconnect.repository.NgoResourceTradeRepository;
 import com.donateconnect.repository.SmartLockerRepository;
+import com.donateconnect.service.BlockchainService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +22,7 @@ public class NextGenController {
 
     private final SmartLockerRepository lockerRepository;
     private final BlockchainBlockRepository blockchainRepository;
+    private final BlockchainService blockchainService;
     private final NgoResourceTradeRepository tradeRepository;
 
     @org.springframework.beans.factory.annotation.Value("${app.sos.active:false}")
@@ -54,6 +56,12 @@ public class NextGenController {
                 .build())
             .toList();
         return ResponseEntity.ok(ApiResponse.success("Fetched Immutable Blockchain Donation Audit Blocks", dtos));
+    }
+
+    @GetMapping("/blockchain/verify")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> verifyBlockchainIntegrity() {
+        Map<String, Object> verification = blockchainService.verifyChain();
+        return ResponseEntity.ok(ApiResponse.success("Blockchain integrity verification completed", verification));
     }
 
     @GetMapping("/trades")

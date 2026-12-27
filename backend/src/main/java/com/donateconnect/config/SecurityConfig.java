@@ -88,7 +88,7 @@ public class SecurityConfig {
                 .requestMatchers("/ws/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/ngo", "/api/ngo/*", "/api/ngo/*/ratings").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/urgent-needs", "/api/impact").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/lockers", "/api/blockchain", "/api/trades", "/api/sos").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/lockers", "/api/blockchain", "/api/blockchain/verify", "/api/trades", "/api/sos").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/donations/photo/**").permitAll()
                 .requestMatchers("/h2-console/**").permitAll()
                 .requestMatchers(request -> Arrays.asList(environment.getActiveProfiles()).contains("e2e") && request.getServletPath().startsWith("/api/e2e")).permitAll()

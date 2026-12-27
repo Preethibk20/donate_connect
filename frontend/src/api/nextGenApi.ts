@@ -11,6 +11,19 @@ export const getBlockchainLedger = async (): Promise<BlockchainBlock[]> => {
   return response.data.data;
 };
 
+export interface BlockchainVerificationResult {
+  valid: boolean;
+  totalBlocks: number;
+  brokenAtIndex?: number;
+  message: string;
+  verifiedAt?: string;
+}
+
+export const verifyBlockchainIntegrity = async (): Promise<BlockchainVerificationResult> => {
+  const response = await apiClient.get<ApiResponse<BlockchainVerificationResult>>('/blockchain/verify');
+  return response.data.data;
+};
+
 export const getActiveResourceTrades = async (): Promise<NgoResourceTrade[]> => {
   const response = await apiClient.get<ApiResponse<NgoResourceTrade[]>>('/trades');
   return response.data.data;

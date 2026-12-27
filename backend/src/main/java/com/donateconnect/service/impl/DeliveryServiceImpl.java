@@ -12,6 +12,7 @@ import com.donateconnect.repository.DeliveryRepository;
 import com.donateconnect.repository.DonationRepository;
 import com.donateconnect.repository.UserRepository;
 import com.donateconnect.repository.VolunteerTaskRepository;
+import com.donateconnect.service.BlockchainService;
 import com.donateconnect.service.DeliveryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final DonationRepository donationRepository;
     private final UserRepository userRepository;
     private final VolunteerTaskRepository volunteerTaskRepository;
+    private final BlockchainService blockchainService;
     private final com.donateconnect.service.StorageService storageService;
     private final com.donateconnect.service.NotificationService notificationService;
 
@@ -153,6 +155,9 @@ public class DeliveryServiceImpl implements DeliveryService {
                     task.setStatus(VolunteerTask.TaskStatus.COMPLETED);
                     volunteerTaskRepository.save(task);
                 });
+
+        // Append tamper-evident SHA-256 blockchain audit block
+        blockchainService.recordBlock(donation.getId(), "DELIVERED");
 
         // Send notifications
         notifyStatusChange(delivery, DeliveryStatus.DELIVERED);
