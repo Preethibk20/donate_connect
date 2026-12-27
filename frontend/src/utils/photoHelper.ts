@@ -36,11 +36,41 @@ export const getPhotoUrl = (url: string): string => {
   return url;
 };
 
+// Session cache of photo URLs known to be missing/404 (e.g. legacy Render ephemeral uploads)
+const failedPhotoUrls = new Set<string>();
+
+/**
+ * Mark a resolved photo URL as broken/unavailable for the current session
+ * so it doesn't flicker or re-request on re-renders or tab switches.
+ */
+export const markPhotoFailed = (url: string): void => {
+  if (url) {
+    failedPhotoUrls.add(url);
+  }
+};
+
+/**
+ * Check whether a photo URL has already failed to load in this session.
+ */
+export const isPhotoFailed = (url: string): boolean => {
+  if (!url) return true;
+  return failedPhotoUrls.has(url) || failedPhotoUrls.has(getPhotoUrl(url));
+};
+
+/**
+ * Filter a list of raw photo URLs down to resolved URLs that have not failed.
+ */
+export const getValidPhotoUrls = (photoUrls: string[] | null | undefined): string[] => {
+  if (!photoUrls || photoUrls.length === 0) return [];
+  return photoUrls
+    .map((raw) => getPhotoUrl(raw))
+    .filter((resolved) => Boolean(resolved) && !failedPhotoUrls.has(resolved));
+};
+
 /**
  * Get the first photo from a donation's photoUrls array, with a fallback placeholder.
  */
 export const getPrimaryPhotoUrl = (photoUrls: string[] | null | undefined, fallback = '/placeholder-donation.svg'): string => {
-  if (!photoUrls || photoUrls.length === 0) return fallback;
-  const firstUrl = getPhotoUrl(photoUrls[0]);
-  return firstUrl || fallback;
+  const valid = getValidPhotoUrls(photoUrls);
+  return valid[0] || fallback;
 };

@@ -4,7 +4,7 @@ import { getNgoAssignedDonations, updateDonationStatusByNgo, getDeliveryOtp, reg
 import { Donation, DonationStatus } from '../types';
 import { formatDate } from '../utils/formatters';
 import { LiveDriverTrackerModal } from '../components/LiveDriverTrackerModal';
-import { getPhotoUrl } from '../utils/photoHelper';
+import { DonationPhotoStrip } from '../components/DonationPhotoStrip';
 import {
   Building2,
   RefreshCw,
@@ -251,21 +251,7 @@ export const NgoDashboardPage: React.FC = () => {
                   {donation.description || 'No item description provided.'}
                 </p>
 
-                 {donation.photoUrls && donation.photoUrls.length > 0 && (
-                  <div className="flex gap-2 overflow-x-auto pb-2 mb-3">
-                    {donation.photoUrls.map((url, idx) => (
-                      <img
-                        key={idx}
-                        src={getPhotoUrl(url)}
-                        alt="Donation attachment"
-                        className="w-14 h-14 object-cover rounded-lg border border-slate-800"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    ))}
-                  </div>
-                )}
+                <DonationPhotoStrip photoUrls={donation.photoUrls} size="sm" borderClassName="border-slate-800" />
               </div>
 
               <div className="border-t border-slate-800/80 pt-4 mt-2 space-y-3">

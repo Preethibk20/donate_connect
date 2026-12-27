@@ -2,7 +2,7 @@ import React from 'react';
 import { Donation, DonationStatus } from '../types';
 import { formatDate, getCategoryBadgeColor } from '../utils/formatters';
 import { Tag, User, Building2 } from 'lucide-react';
-import { getPhotoUrl } from '../utils/photoHelper';
+import { DonationPhotoStrip } from './DonationPhotoStrip';
 
 interface DonationCardProps {
   donation: Donation;
@@ -50,21 +50,7 @@ export const DonationCard: React.FC<DonationCardProps> = ({ donation, onStatusCh
           {donation.description || 'No detailed description provided.'}
         </p>
 
-        {donation.photoUrls && donation.photoUrls.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-2 mb-3">
-            {donation.photoUrls.map((url, idx) => (
-              <img
-                key={idx}
-                src={getPhotoUrl(url)}
-                alt="Donation attachment"
-                className="w-14 h-14 object-cover rounded-lg border border-[#E5E7EB]"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-              />
-            ))}
-          </div>
-        )}
+        <DonationPhotoStrip photoUrls={donation.photoUrls} size="sm" borderClassName="border-[#E5E7EB]" />
       </div>
 
       <div className="border-t border-[#E5E7EB] pt-4 mt-2 space-y-3">

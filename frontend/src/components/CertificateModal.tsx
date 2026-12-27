@@ -3,7 +3,7 @@ import { X, Download, Award, Loader2, CheckCircle2 } from 'lucide-react';
 import { Donation, DeliveryDto } from '../types';
 import { apiClient } from '../api/client';
 import { formatDate } from '../utils/formatters';
-import { getPhotoUrl } from '../utils/photoHelper';
+import { getPhotoUrl, isPhotoFailed, markPhotoFailed } from '../utils/photoHelper';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 
@@ -14,6 +14,7 @@ interface CertificateModalProps {
 
 export const CertificateModal: React.FC<CertificateModalProps> = ({ donation, onClose }) => {
   const [loading, setLoading] = useState(true);
+  const [proofFailed, setProofFailed] = useState(false);
   const [delivery, setDelivery] = useState<DeliveryDto | null>(null);
   const [downloading, setDownloading] = useState(false);
   const certificateRef = useRef<HTMLDivElement>(null);
@@ -151,7 +152,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({ donation, on
                     <p className="text-xs text-slate-500">Authorized Signature</p>
                   </div>
                   
-                  {delivery?.proofImageUrl ? (
+                  {delivery?.proofImageUrl && !proofFailed && !isPhotoFailed(delivery.proofImageUrl) ? (
                     <div className="text-center">
                       <p className="text-xs font-bold text-slate-400 mb-2 uppercase tracking-wider">Proof of Delivery</p>
                       <img 
@@ -159,8 +160,11 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({ donation, on
                         alt="Delivery Proof" 
                         className="w-24 h-24 object-cover rounded-lg border-2 border-slate-200" 
                         crossOrigin="anonymous"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        onError={() => {
+                          if (delivery.proofImageUrl) {
+                            markPhotoFailed(delivery.proofImageUrl);
+                          }
+                          setProofFailed(true);
                         }}
                       />
                     </div>

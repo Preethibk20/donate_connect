@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { getDonationById } from '../api/donationApi';
 import { Donation, DonationStatus } from '../types';
 import { formatDate } from '../utils/formatters';
-import { getPhotoUrl } from '../utils/photoHelper';
+import { DonationPhotoStrip } from './DonationPhotoStrip';
 import {
   X,
   Building2,
@@ -334,36 +334,17 @@ export const DonationDetailModal: React.FC<DonationDetailModalProps> = ({
                 Attached Photos
               </h4>
 
-              {donation.photoUrls && donation.photoUrls.length > 0 ? (
-                <div className="flex gap-3 overflow-x-auto pb-2">
-                  {donation.photoUrls.map((url, idx) => {
-                    const fullUrl = getPhotoUrl(url);
-                    return (
-                      <button
-                        key={idx}
-                        onClick={() => setSelectedPhoto(fullUrl)}
-                        className="group relative rounded-xl overflow-hidden border border-[#E5E7EB] hover:border-[#7567E8] transition-colors shrink-0"
-                      >
-                        <img
-                          src={fullUrl}
-                          alt={`Donation attachment ${idx + 1}`}
-                          className="w-24 h-24 object-cover group-hover:scale-105 transition-transform duration-200"
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = 'none';
-                          }}
-                        />
-                        <div className="absolute inset-0 bg-[#111827]/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <Eye className="w-5 h-5 text-white" />
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs p-3 rounded-xl border border-[#E5E7EB] italic bg-[#F9FAFB] text-[#6B7280]">
-                  No photo attachments provided for this donation request.
-                </p>
-              )}
+              <DonationPhotoStrip
+                photoUrls={donation.photoUrls}
+                size="lg"
+                borderClassName="border-[#E5E7EB]"
+                onSelectPhoto={(fullUrl) => setSelectedPhoto(fullUrl)}
+                emptyFallback={
+                  <p className="text-xs p-3 rounded-xl border border-[#E5E7EB] italic bg-[#F9FAFB] text-[#6B7280]">
+                    No photo attachments provided for this donation request.
+                  </p>
+                }
+              />
             </div>
           </div>
         ) : null}
