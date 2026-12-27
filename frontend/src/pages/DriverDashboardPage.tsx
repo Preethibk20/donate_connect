@@ -194,7 +194,9 @@ export const DriverDashboardPage: React.FC = () => {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {tasks.map((task) => (
+              {tasks.map((task) => {
+                const isCompleted = task.status === 'COMPLETED' || task.donation.status === 'DELIVERED';
+                return (
                 <div
                   key={task.id}
                   data-testid={`delivery-card-${task.donation.id}`}
@@ -205,8 +207,12 @@ export const DriverDashboardPage: React.FC = () => {
                       <span className="text-xs font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded border border-amber-500/20">
                         {task.donation.category}
                       </span>
-                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">
-                        {task.status}
+                      <span className={`text-xs font-semibold px-2.5 py-0.5 rounded border font-mono ${
+                        isCompleted
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                          : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
+                      }`}>
+                        {isCompleted ? 'DELIVERED' : task.status}
                       </span>
                     </div>
 
@@ -256,44 +262,54 @@ export const DriverDashboardPage: React.FC = () => {
                   </div>
 
                   <div className="space-y-3 pt-2 border-t border-slate-800/80">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => navigate(`/track/${task.donation.id}`)}
-                        className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-xs font-bold transition-all shadow-md shadow-indigo-600/20 flex items-center justify-center gap-1.5"
-                      >
-                        <Compass className="w-3.5 h-3.5" />
-                        Shortest Route & GPS
-                      </button>
-
-                      {task.status === 'CLAIMED' && (
-                        <button
-                          onClick={() => handleStatusChange(task.id, 'IN_TRANSIT')}
-                          className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-amber-600/20"
-                        >
-                          <Truck className="w-3.5 h-3.5" />
-                          Start Delivery
-                        </button>
-                      )}
-
-                      {task.status === 'IN_TRANSIT' && (
-                        <button
-                          onClick={() => navigate(`/track/${task.donation.id}`)}
-                          className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Verify NGO Handover
-                        </button>
-                      )}
-                    </div>
-
-                    {task.deliveryId && task.status === 'IN_TRANSIT' && (
-                      <div className="pt-2">
-                        <LiveLocationTracker deliveryId={task.deliveryId} status={task.status} donation={task.donation} />
+                    {isCompleted ? (
+                      <div className="w-full py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold flex items-center justify-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        Handover Verified &amp; Delivered
                       </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => navigate(`/track/${task.donation.id}`)}
+                            className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-xs font-bold transition-all shadow-md shadow-indigo-600/20 flex items-center justify-center gap-1.5"
+                          >
+                            <Compass className="w-3.5 h-3.5" />
+                            Shortest Route & GPS
+                          </button>
+
+                          {task.status === 'CLAIMED' && (
+                            <button
+                              onClick={() => handleStatusChange(task.id, 'IN_TRANSIT')}
+                              className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-amber-600/20"
+                            >
+                              <Truck className="w-3.5 h-3.5" />
+                              Start Delivery
+                            </button>
+                          )}
+
+                          {task.status === 'IN_TRANSIT' && (
+                            <button
+                              onClick={() => navigate(`/track/${task.donation.id}`)}
+                              className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Verify NGO Handover
+                            </button>
+                          )}
+                        </div>
+
+                        {task.deliveryId && task.status === 'IN_TRANSIT' && (
+                          <div className="pt-2">
+                            <LiveLocationTracker deliveryId={task.deliveryId} status={task.status} donation={task.donation} />
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </>

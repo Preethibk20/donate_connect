@@ -6,10 +6,12 @@ import com.donateconnect.entity.DeliveryStatus;
 import com.donateconnect.entity.Donation;
 import com.donateconnect.entity.DonationStatus;
 import com.donateconnect.entity.User;
+import com.donateconnect.entity.VolunteerTask;
 import com.donateconnect.exception.ResourceNotFoundException;
 import com.donateconnect.repository.DeliveryRepository;
 import com.donateconnect.repository.DonationRepository;
 import com.donateconnect.repository.UserRepository;
+import com.donateconnect.repository.VolunteerTaskRepository;
 import com.donateconnect.service.DeliveryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,7 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final DeliveryRepository deliveryRepository;
     private final DonationRepository donationRepository;
     private final UserRepository userRepository;
+    private final VolunteerTaskRepository volunteerTaskRepository;
     private final com.donateconnect.service.StorageService storageService;
     private final com.donateconnect.service.NotificationService notificationService;
 
@@ -142,6 +145,14 @@ public class DeliveryServiceImpl implements DeliveryService {
         Donation donation = delivery.getDonation();
         donation.setStatus(DonationStatus.DELIVERED);
         donationRepository.save(donation);
+
+        // Sync with VolunteerTask status so Driver Dashboard reflects COMPLETED immediately
+        volunteerTaskRepository
+                .findByDonationIdAndStatusNot(donation.getId(), VolunteerTask.TaskStatus.CANCELLED)
+                .ifPresent(task -> {
+                    task.setStatus(VolunteerTask.TaskStatus.COMPLETED);
+                    volunteerTaskRepository.save(task);
+                });
 
         // Send notifications
         notifyStatusChange(delivery, DeliveryStatus.DELIVERED);
