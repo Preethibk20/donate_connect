@@ -30,7 +30,7 @@ export const AdminNgosPage: React.FC = () => {
     setError(null);
     try {
       const data = await getAllNgosAdmin();
-      setNgos(data);
+      setNgos(Array.isArray(data) ? data : []);
     } catch (err: any) {
       setError(err.message || 'Failed to load NGO list.');
     } finally {

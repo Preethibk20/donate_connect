@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getAdminStats, getPendingUsers, approveUser } from '../api/adminApi';
 import { AdminStats, User } from '../types';
-import { Shield, Building2, PackageCheck, Clock, CheckCircle2, RefreshCw, ArrowRight, Layers, UserCheck, Download, BarChart2, TrendingUp, PieChart as PieChartIcon } from 'lucide-react';
+import { Shield, Building2, PackageCheck, Clock, CheckCircle2, RefreshCw, ArrowRight, Layers, UserCheck, Download, TrendingUp, PieChart as PieChartIcon } from 'lucide-react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   LineChart, Line, PieChart, Pie, Cell
 } from 'recharts';
 
@@ -93,10 +93,6 @@ export const AdminOverviewPage: React.FC = () => {
 
   const chartDataByCategory = stats?.donationsByCategory 
     ? Object.keys(stats.donationsByCategory).map(key => ({ name: key, count: stats.donationsByCategory![key] }))
-    : [];
-
-  const chartDataByCity = stats?.donationsByCity 
-    ? Object.keys(stats.donationsByCity).map(key => ({ name: key, count: stats.donationsByCity![key] }))
     : [];
 
   const COLORS = ['#7567E8', '#059669', '#F59E0B', '#DC2626', '#3B82F6', '#8B5CF6'];
@@ -265,25 +261,7 @@ export const AdminOverviewPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl">
-              <h3 className="text-sm font-bold text-slate-200 mb-6 flex items-center gap-2">
-                <BarChart2 className="w-4 h-4 text-amber-400" />
-                Donations by City
-              </h3>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartDataByCity}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                    <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} />
-                    <YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} />
-                    <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#f8fafc' }} />
-                    <Bar dataKey="count" fill="#F59E0B" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
+          <div>
             {/* Performance Metrics */}
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
               <h3 className="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2">

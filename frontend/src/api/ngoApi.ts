@@ -75,8 +75,11 @@ export const toggleUrgentNeed = async (id: string): Promise<NgoUrgentNeed> => {
 
 // Admin Role APIs
 export const getAllNgosAdmin = async (): Promise<NGOProfile[]> => {
-  const response = await apiClient.get<ApiResponse<NGOProfile[]>>('/admin/ngo');
-  return response.data.data;
+  const response = await apiClient.get<ApiResponse<NGOProfile[] | PageResponse<NGOProfile>>>('/admin/ngo?page=0&size=100');
+  const payload = response.data.data;
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.content)) return payload.content;
+  return [];
 };
 
 export const createNgoByAdmin = async (dto: CreateNgoRequest): Promise<NGOProfile> => {

@@ -7,8 +7,11 @@ export const getAdminStats = async (): Promise<AdminStats> => {
 };
 
 export const getAllNgosAdmin = async (): Promise<NGOProfile[]> => {
-  const response = await apiClient.get<ApiResponse<NGOProfile[]>>('/admin/ngo');
-  return response.data.data;
+  const response = await apiClient.get<ApiResponse<any>>('/admin/ngo?page=0&size=100');
+  const payload = response.data.data;
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.content)) return payload.content;
+  return [];
 };
 
 export const getPendingUsers = async (): Promise<User[]> => {
